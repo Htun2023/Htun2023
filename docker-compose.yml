@@ -1,0 +1,78 @@
+version: '3.7'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: zabbix-mysql
+    command: --max_allowed_packet=67108864
+    environment:
+      MYSQL_ROOT_PASSWORD: itadmin@2019
+      MYSQL_DATABASE: zabbixdata
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: itadmin@2019
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - zabbix-net
+
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:alpine-6.4-latest
+    container_name: zabbix-server
+    depends_on:
+      - mysql
+    restart: always
+    environment:
+      DB_SERVER_HOST: mysql
+      MYSQL_DATABASE: zabbixdata
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: itadmin@2019
+      MYSQL_ROOT_PASSWORD: itadmin@2019
+      MYSQL_SSL: "false"                  # Disable SSL to avoid TLS errors
+      ZBX_SERVER_NAME: Zabbix Server
+    ports:
+      - "10051:10051"
+    volumes:
+      - zbx-server-data:/var/lib/zabbix
+    networks:
+      - zabbix-net
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-mysql:alpine-6.4-latest
+    container_name: zabbix-web
+    depends_on:
+      - zabbix-server
+      - mysql
+    restart: always
+    environment:
+      DB_SERVER_HOST: mysql
+      MYSQL_DATABASE: zabbixdata
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: itadmin@2019
+      ZBX_SERVER_HOST: zabbix-server
+      PHP_TZ: "Asia/Yangon"               # Set to your time zone
+      MYSQL_SSL: "false"                  # Disable SSL
+    ports:
+      - "8080:8080"
+    networks:
+      - zabbix-net
+
+  zabbix-agent:
+    image: zabbix/zabbix-agent:alpine-6.4-latest
+    container_name: zabbix-agent
+    depends_on:
+      - zabbix-server
+    restart: always
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      HOSTNAME: zabbix-agent
+    networks:
+      - zabbix-net
+
+volumes:
+  mysql-data:
+  zbx-server-data:
+
+networks:
+  zabbix-net:
+    driver: bridge
+
